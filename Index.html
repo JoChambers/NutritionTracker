@@ -1,0 +1,1247 @@
+<div id="app">
+  <div class="boot">Loading your week…</div>
+</div>
+
+<style>
+  #app, #app * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  #app {
+    --ink: #10171C;
+    --panel: #182229;
+    --panel-2: #1E2A32;
+    --rule: #27353E;
+    --text: #E8EEF2;
+    --muted: #7D909D;
+    --brass: #C9A227;
+    --brass-dim: #8A7220;
+    --over: #D2603A;
+    --under: #5E8C9E;
+    --good: #6FA88B;
+
+    background: var(--ink);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    min-height: 100vh;
+    padding-bottom: 90px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app .num {
+    font-family: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .boot { padding: 60px 20px; color: var(--muted); text-align: center; }
+
+  /* ---------- header ---------- */
+  .hdr {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid var(--rule);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  }
+  .hdr h1 {
+    font-size: 13px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.14em; color: var(--muted);
+  }
+  .datenav { display: flex; align-items: center; gap: 6px; }
+  .datenav button {
+    background: none; border: 1px solid var(--rule); color: var(--muted);
+    width: 30px; height: 30px; border-radius: 6px; font-size: 15px; cursor: pointer;
+  }
+  .datenav button:active { background: var(--panel-2); }
+  .datelabel { font-size: 13px; font-weight: 600; min-width: 96px; text-align: center; }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--rule);
+    position: sticky; top: 0; background: var(--ink); z-index: 20;
+  }
+  .tabs button {
+    flex: 1; background: none; border: none; color: var(--muted);
+    padding: 13px 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 2px solid transparent; font-family: inherit;
+  }
+  .tabs button.on { color: var(--brass); border-bottom-color: var(--brass); }
+
+  .pane { padding: 16px; display: none; }
+  .pane.on { display: block; }
+
+  /* ---------- beam: the signature ---------- */
+  .beam-wrap { padding: 20px 16px 22px; border-bottom: 1px solid var(--rule); }
+  .beam-top {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .beam-avg { display: flex; align-items: baseline; gap: 7px; }
+  .beam-avg .v { font-size: 40px; font-weight: 500; line-height: 1; }
+  .beam-avg .u { font-size: 12px; color: var(--muted); }
+  .beam-caption { font-size: 11px; color: var(--muted); text-align: right; line-height: 1.5; }
+
+  .beam {
+    position: relative; height: 3px; background: var(--rule);
+    margin: 30px 0 8px;
+  }
+  .beam-target {
+    position: absolute; top: -9px; bottom: -9px; width: 2px;
+    background: var(--brass); left: 50%;
+  }
+  .beam-target::after {
+    content: attr(data-label); position: absolute; top: -17px; left: 50%;
+    transform: translateX(-50%); font-size: 9px; color: var(--brass);
+    letter-spacing: 0.1em; white-space: nowrap;
+    font-family: ui-monospace, monospace;
+  }
+  .beam-marker {
+    position: absolute; top: 50%; width: 15px; height: 15px;
+    border-radius: 50%; background: var(--ink);
+    border: 3px solid var(--good);
+    transform: translate(-50%, -50%);
+    transition: left .45s cubic-bezier(.4,0,.2,1), border-color .3s;
+  }
+  .beam-scale {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted);
+    font-family: ui-monospace, monospace;
+  }
+
+  /* ---------- day strip ---------- */
+  .strip { display: flex; gap: 4px; margin-top: 20px; }
+  .strip-day { flex: 1; text-align: center; cursor: pointer; }
+  .strip-bar {
+    height: 46px; background: var(--panel); border-radius: 3px;
+    position: relative; overflow: hidden; margin-bottom: 5px;
+    border: 1px solid transparent;
+  }
+  .strip-day.sel .strip-bar { border-color: var(--brass); }
+  .strip-fill { position: absolute; bottom: 0; left: 0; right: 0; background: var(--under); }
+  .strip-fill.ok { background: var(--good); }
+  .strip-fill.over { background: var(--over); }
+  .strip-tick {
+    position: absolute; left: 0; right: 0; height: 1px;
+    background: rgba(201,162,39,.55);
+  }
+  .strip-day .d { font-size: 10px; color: var(--muted); letter-spacing: .04em; }
+  .strip-day .k { font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .strip-day.today .d { color: var(--brass); font-weight: 700; }
+
+  /* ---------- macro rows ---------- */
+  .macros { margin-top: 18px; }
+  .mrow { margin-bottom: 13px; }
+  .mrow-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 12px; margin-bottom: 5px;
+  }
+  .mrow-top .lbl { color: var(--muted); text-transform: uppercase; letter-spacing: .09em; font-size: 10px; }
+  .mrow-top .val { font-family: ui-monospace, monospace; font-size: 13px; }
+  .mrow-top .val .dim { color: var(--muted); }
+  .track { height: 5px; background: var(--panel); border-radius: 3px; overflow: hidden; }
+  .track i { display: block; height: 100%; background: var(--under); transition: width .35s; }
+  .track i.ok { background: var(--good); }
+  .track i.over { background: var(--over); }
+  .track i.brass { background: var(--brass); }
+
+  /* ---------- meals ---------- */
+  .meal { margin-bottom: 8px; border: 1px solid var(--rule); border-radius: 9px; overflow: hidden; }
+  .meal-hd {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 13px; background: var(--panel); cursor: pointer;
+  }
+  .meal-hd .nm {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+    font-weight: 600; color: var(--text);
+  }
+  .meal-hd .kc { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .meal-body { padding: 4px 0; }
+  .item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 13px; border-top: 1px solid var(--rule);
+  }
+  .item:first-child { border-top: none; }
+  .item .inm { flex: 1; font-size: 13.5px; line-height: 1.3; }
+  .item .iqt { font-size: 11px; color: var(--muted); display: block; margin-top: 1px; }
+  .item .ikc { font-size: 12px; font-family: ui-monospace, monospace; color: var(--muted); }
+  .item .del {
+    background: none; border: none; color: var(--muted); font-size: 17px;
+    cursor: pointer; padding: 0 2px; line-height: 1;
+  }
+  .addbtn {
+    width: 100%; background: none; border: none; border-top: 1px solid var(--rule);
+    color: var(--brass); padding: 11px; font-size: 12.5px; cursor: pointer;
+    text-align: left; padding-left: 13px; font-family: inherit; font-weight: 600;
+  }
+  .meal-empty { padding: 12px 13px; color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- sheet ---------- */
+  .sheet {
+    position: fixed; inset: 0; background: var(--ink); z-index: 100;
+    display: flex; flex-direction: column;
+  }
+  .sheet-hd {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 14px; border-bottom: 1px solid var(--rule); flex-shrink: 0;
+  }
+  .sheet-hd .t { flex: 1; font-size: 14px; font-weight: 600; }
+  .sheet-hd button {
+    background: none; border: none; color: var(--brass);
+    font-size: 13px; cursor: pointer; font-family: inherit; font-weight: 600;
+  }
+  .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  .search {
+    width: 100%; background: var(--panel); border: 1px solid var(--rule);
+    color: var(--text); padding: 11px 13px; border-radius: 8px;
+    font-size: 16px; font-family: inherit;
+  }
+  .search:focus { outline: none; border-color: var(--brass); }
+
+  .catbar { display: flex; gap: 6px; overflow-x: auto; padding: 11px 14px; flex-shrink: 0; }
+  .catbar::-webkit-scrollbar { display: none; }
+  .catbar button {
+    background: var(--panel); border: 1px solid var(--rule); color: var(--muted);
+    padding: 6px 11px; border-radius: 20px; font-size: 11.5px; white-space: nowrap;
+    cursor: pointer; font-family: inherit;
+  }
+  .catbar button.on { background: var(--brass); color: var(--ink); border-color: var(--brass); font-weight: 600; }
+
+  .fitem {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 14px; border-bottom: 1px solid var(--rule); cursor: pointer;
+  }
+  .fitem:active { background: var(--panel); }
+  .fitem .fn { font-size: 14px; }
+  .fitem .fm {
+    font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace;
+    margin-top: 2px;
+  }
+  .grp {
+    padding: 9px 14px; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .12em; color: var(--brass-dim); background: var(--panel);
+    border-bottom: 1px solid var(--rule); font-weight: 700;
+  }
+
+  /* portion picker */
+  .pp { padding: 16px 14px; }
+  .pp h3 { font-size: 17px; font-weight: 600; margin-bottom: 3px; }
+  .pp .sub { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, monospace; margin-bottom: 18px; }
+  .pp-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; }
+  .units { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+  .units button {
+    background: var(--panel); border: 1px solid var(--rule); color: var(--text);
+    padding: 9px 13px; border-radius: 7px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  .units button.on { border-color: var(--brass); background: var(--panel-2); color: var(--brass); }
+
+  .qty { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .qty button {
+    width: 44px; height: 44px; border-radius: 8px; background: var(--panel);
+    border: 1px solid var(--rule); color: var(--text); font-size: 21px; cursor: pointer;
+  }
+  .qty input {
+    flex: 1; background: var(--panel); border: 1px solid var(--rule); color: var(--text);
+    padding: 11px; border-radius: 8px; text-align: center; font-size: 19px;
+    font-family: ui-monospace, monospace;
+  }
+  .qty input:focus { outline: none; border-color: var(--brass); }
+  .qty .suf { font-size: 13px; color: var(--muted); min-width: 22px; }
+
+  .preview {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--rule); border: 1px solid var(--rule); border-radius: 8px;
+    overflow: hidden; margin-bottom: 20px;
+  }
+  .preview div { background: var(--panel); padding: 11px 5px; text-align: center; }
+  .preview .pv { font-size: 17px; font-family: ui-monospace, monospace; }
+  .preview .pl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 3px; }
+
+  .cta {
+    width: 100%; background: var(--brass); color: var(--ink); border: none;
+    padding: 15px; border-radius: 9px; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  .cta.ghost { background: none; border: 1px solid var(--rule); color: var(--text); margin-top: 9px; font-weight: 600; }
+
+  .mealpick { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 18px; }
+  .mealpick button {
+    background: var(--panel); border: 1px solid var(--rule); color: var(--text);
+    padding: 11px; border-radius: 7px; font-size: 12.5px; cursor: pointer; font-family: inherit;
+  }
+  .mealpick button.on { border-color: var(--brass); color: var(--brass); background: var(--panel-2); }
+
+  /* ---------- week pane ---------- */
+  .wk-card {
+    border: 1px solid var(--rule); border-radius: 10px; padding: 15px;
+    margin-bottom: 11px;
+  }
+  .wk-card h4 {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--muted); margin-bottom: 12px; font-weight: 600;
+  }
+  .wk-line {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 13px;
+  }
+  .wk-line:last-child { border-bottom: none; }
+  .wk-line .n { font-family: ui-monospace, monospace; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 6px; }
+
+  .booze-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .booze-big .v { font-size: 32px; font-family: ui-monospace, monospace; }
+  .booze-big .u { font-size: 12px; color: var(--muted); }
+
+  .saved-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px; border: 1px solid var(--rule); border-radius: 9px; margin-bottom: 8px;
+  }
+  .saved-row .sn { font-size: 14px; }
+  .saved-row .ss { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; margin-top: 2px; }
+  .saved-row .sb {
+    background: var(--brass); color: var(--ink); border: none; padding: 8px 13px;
+    border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .saved-row .sx { background: none; border: none; color: var(--muted); font-size: 17px; cursor: pointer; }
+
+  .tgt-row { display: flex; align-items: center; gap: 11px; margin-bottom: 11px; }
+  .tgt-row label { flex: 1; font-size: 13px; }
+  .tgt-row input {
+    width: 88px; background: var(--panel); border: 1px solid var(--rule); color: var(--text);
+    padding: 9px; border-radius: 7px; text-align: right; font-size: 15px;
+    font-family: ui-monospace, monospace;
+  }
+  .tgt-row input:focus { outline: none; border-color: var(--brass); }
+
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: var(--brass); color: var(--ink); padding: 11px 20px;
+    border-radius: 24px; font-size: 13px; font-weight: 700; z-index: 300;
+    opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #app *, #app *::before, #app *::after { transition: none !important; }
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "jo-tracker-v2";
+
+  /* ============================================================
+     FOOD DATABASE — all macros stored PER 100g (or per 100ml).
+     units: optional gram presets for foods counted in pieces.
+     ============================================================ */
+  var DB = [
+    // ---- YOUR REGULARS (from packs you've photographed) ----
+    { n: "M&S Loch Trout Fillet", c: "Regulars", k: 205, p: 24.2, f: 12.0, cb: 0.1, units: [["1 fillet", 110]] },
+    { n: "Waitrose Coronation Spatchcock Chicken", c: "Regulars", k: 210, p: 22.5, f: 12.2, cb: 2.0, units: [["1 serving", 227], ["Breast portion", 180]] },
+    { n: "Ocado Fish Pie Mix", c: "Regulars", k: 123, p: 19.0, f: 5.3, cb: 0.5, units: [["1 serving", 113], ["Whole pack", 340]] },
+
+    // ---- MEAT & POULTRY ----
+    { n: "Chicken breast, cooked", c: "Meat", k: 165, p: 31.0, f: 3.6, cb: 0, units: [["1 breast", 120]] },
+    { n: "Chicken breast, raw", c: "Meat", k: 106, p: 24.0, f: 1.1, cb: 0, units: [["1 breast", 165]] },
+    { n: "Chicken thigh, cooked skinless", c: "Meat", k: 209, p: 26.0, f: 10.9, cb: 0, units: [["1 thigh", 75]] },
+    { n: "Chicken, roast with skin", c: "Meat", k: 220, p: 27.3, f: 12.6, cb: 0 },
+    { n: "Turkey breast, cooked", c: "Meat", k: 157, p: 30.0, f: 3.6, cb: 0 },
+    { n: "Turkey mince 5%, raw", c: "Meat", k: 148, p: 21.0, f: 7.0, cb: 0 },
+    { n: "Turkey meatball", c: "Meat", k: 176, p: 19.0, f: 9.0, cb: 4.0, units: [["1 meatball", 30]] },
+    { n: "Beef mince 5%, raw", c: "Meat", k: 137, p: 21.0, f: 5.0, cb: 0 },
+    { n: "Beef mince 12%, raw", c: "Meat", k: 182, p: 19.5, f: 12.0, cb: 0 },
+    { n: "Beef mince 20%, raw", c: "Meat", k: 254, p: 17.5, f: 20.0, cb: 0 },
+    { n: "Sirloin steak, cooked", c: "Meat", k: 205, p: 31.0, f: 8.8, cb: 0, units: [["1 steak", 200]] },
+    { n: "Pork loin, cooked", c: "Meat", k: 208, p: 30.0, f: 9.5, cb: 0 },
+    { n: "Pork sausage, grilled", c: "Meat", k: 294, p: 16.0, f: 24.0, cb: 3.0, units: [["1 sausage", 50]] },
+    { n: "Back bacon, grilled", c: "Meat", k: 214, p: 25.0, f: 12.5, cb: 0, units: [["1 rasher", 25]] },
+    { n: "Lamb leg, roast", c: "Meat", k: 240, p: 28.0, f: 14.0, cb: 0 },
+    { n: "Ham, sliced", c: "Meat", k: 107, p: 18.0, f: 3.5, cb: 1.0, units: [["1 slice", 23]] },
+    { n: "Chorizo", c: "Meat", k: 455, p: 24.0, f: 38.0, cb: 2.0 },
+
+    // ---- FISH & SEAFOOD ----
+    { n: "Salmon fillet, cooked", c: "Fish", k: 208, p: 22.1, f: 13.4, cb: 0, units: [["1 fillet", 130]] },
+    { n: "Trout fillet, cooked", c: "Fish", k: 190, p: 24.0, f: 10.5, cb: 0, units: [["1 fillet", 110]] },
+    { n: "Cod, cooked", c: "Fish", k: 105, p: 23.0, f: 0.9, cb: 0, units: [["1 fillet", 140]] },
+    { n: "Haddock, cooked", c: "Fish", k: 112, p: 24.0, f: 0.9, cb: 0, units: [["1 fillet", 140]] },
+    { n: "Smoked haddock", c: "Fish", k: 101, p: 23.3, f: 0.6, cb: 0 },
+    { n: "Sea bass, cooked", c: "Fish", k: 124, p: 23.0, f: 3.0, cb: 0, units: [["1 fillet", 110]] },
+    { n: "Tuna, tinned in water", c: "Fish", k: 109, p: 25.0, f: 0.6, cb: 0, units: [["1 tin drained", 112]] },
+    { n: "Tuna steak, cooked", c: "Fish", k: 184, p: 30.0, f: 6.3, cb: 0 },
+    { n: "Prawns, cooked", c: "Fish", k: 99, p: 22.8, f: 0.9, cb: 0 },
+    { n: "Smoked mackerel", c: "Fish", k: 354, p: 18.9, f: 30.9, cb: 0, units: [["1 fillet", 85]] },
+    { n: "Sardines in olive oil, drained", c: "Fish", k: 217, p: 24.6, f: 13.0, cb: 0, units: [["1 tin", 90]] },
+    { n: "Smoked salmon", c: "Fish", k: 184, p: 22.0, f: 10.0, cb: 0, units: [["1 slice", 25]] },
+
+    // ---- EGGS & DAIRY ----
+    { n: "Egg, whole", c: "Eggs & dairy", k: 143, p: 12.6, f: 9.5, cb: 0.7,
+      units: [["Small", 43], ["Medium", 50], ["Large", 58], ["Very large", 65]] },
+    { n: "Egg white", c: "Eggs & dairy", k: 52, p: 10.9, f: 0.2, cb: 0.7, units: [["1 white", 33]] },
+    { n: "Cottage cheese, plain", c: "Eggs & dairy", k: 103, p: 12.3, f: 4.3, cb: 3.2 },
+    { n: "Cottage cheese, reduced fat", c: "Eggs & dairy", k: 72, p: 12.0, f: 1.5, cb: 3.3 },
+    { n: "Greek yoghurt, 0% fat", c: "Eggs & dairy", k: 57, p: 10.0, f: 0.4, cb: 4.0 },
+    { n: "Greek yoghurt, 5% fat", c: "Eggs & dairy", k: 120, p: 8.0, f: 5.0, cb: 4.0 },
+    { n: "Skyr", c: "Eggs & dairy", k: 63, p: 11.0, f: 0.2, cb: 4.0 },
+    { n: "Milk, semi-skimmed", c: "Eggs & dairy", k: 50, p: 3.6, f: 1.8, cb: 4.8, units: [["Splash", 30], ["100ml", 100], ["Half pint", 284]] },
+    { n: "Milk, whole", c: "Eggs & dairy", k: 65, p: 3.4, f: 3.6, cb: 4.7, units: [["Splash", 30], ["100ml", 100]] },
+    { n: "Cheddar", c: "Eggs & dairy", k: 416, p: 25.4, f: 34.9, cb: 0.1, units: [["Matchbox", 30]] },
+    { n: "Feta", c: "Eggs & dairy", k: 264, p: 14.2, f: 21.5, cb: 1.5 },
+    { n: "Halloumi", c: "Eggs & dairy", k: 321, p: 22.0, f: 25.0, cb: 2.0 },
+    { n: "Mozzarella", c: "Eggs & dairy", k: 254, p: 18.0, f: 19.9, cb: 1.0 },
+    { n: "Parmesan", c: "Eggs & dairy", k: 402, p: 32.0, f: 29.7, cb: 0.9, units: [["1 tbsp grated", 6]] },
+    { n: "Cream cheese", c: "Eggs & dairy", k: 253, p: 6.0, f: 24.0, cb: 3.5, units: [["1 tbsp", 15]] },
+    { n: "Whey protein powder", c: "Eggs & dairy", k: 380, p: 78.0, f: 5.0, cb: 6.0, units: [["1 scoop", 30]] },
+
+    // ---- LEGUMES & PLANT PROTEIN ----
+    { n: "Lentils, cooked", c: "Legumes", k: 116, p: 9.0, f: 0.4, cb: 20.0 },
+    { n: "Red lentils, dry", c: "Legumes", k: 345, p: 24.0, f: 1.5, cb: 56.0 },
+    { n: "Chickpeas, tinned drained", c: "Legumes", k: 139, p: 7.2, f: 2.6, cb: 18.0, units: [["Half tin", 120], ["Whole tin", 240]] },
+    { n: "Black beans, tinned", c: "Legumes", k: 91, p: 6.9, f: 0.5, cb: 12.0 },
+    { n: "Kidney beans, tinned", c: "Legumes", k: 100, p: 6.9, f: 0.5, cb: 12.5 },
+    { n: "Butter beans, tinned", c: "Legumes", k: 91, p: 5.9, f: 0.5, cb: 13.0 },
+    { n: "Cannellini beans, tinned", c: "Legumes", k: 95, p: 6.5, f: 0.5, cb: 13.0 },
+    { n: "Baked beans", c: "Legumes", k: 82, p: 4.7, f: 0.2, cb: 12.9, units: [["Half tin", 200], ["Whole tin", 400]] },
+    { n: "Edamame beans", c: "Legumes", k: 121, p: 11.9, f: 5.2, cb: 4.0 },
+    { n: "Garden peas, frozen", c: "Legumes", k: 81, p: 5.4, f: 0.4, cb: 11.0 },
+    { n: "Tofu, firm", c: "Legumes", k: 144, p: 15.8, f: 8.7, cb: 1.9 },
+    { n: "Tempeh", c: "Legumes", k: 193, p: 19.0, f: 11.0, cb: 9.0 },
+    { n: "Hummus", c: "Legumes", k: 300, p: 7.6, f: 24.0, cb: 11.0, units: [["1 tbsp", 30]] },
+
+    // ---- BREAD & GRAINS ----
+    { n: "Wholemeal bread", c: "Bread & grains", k: 219, p: 9.4, f: 2.5, cb: 36.0,
+      units: [["Medium slice", 36], ["Thick slice", 44]] },
+    { n: "White bread", c: "Bread & grains", k: 235, p: 7.9, f: 1.6, cb: 46.0,
+      units: [["Medium slice", 36], ["Thick slice", 44]] },
+    { n: "Sourdough", c: "Bread & grains", k: 246, p: 8.5, f: 1.5, cb: 47.0, units: [["1 slice", 50]] },
+    { n: "Seeded bread", c: "Bread & grains", k: 265, p: 10.5, f: 6.5, cb: 38.0, units: [["1 slice", 40]] },
+    { n: "Wholemeal pitta", c: "Bread & grains", k: 254, p: 9.0, f: 1.5, cb: 48.0, units: [["1 pitta", 60]] },
+    { n: "Wholemeal chapatti", c: "Bread & grains", k: 300, p: 9.0, f: 8.0, cb: 48.0, units: [["1 chapatti", 60]] },
+    { n: "Naan", c: "Bread & grains", k: 336, p: 9.0, f: 10.0, cb: 51.0, units: [["1 naan", 90], ["Half naan", 45]] },
+    { n: "Bagel", c: "Bread & grains", k: 250, p: 10.0, f: 1.5, cb: 48.0, units: [["1 bagel", 85]] },
+    { n: "Wrap, wholemeal", c: "Bread & grains", k: 290, p: 9.0, f: 7.0, cb: 46.0, units: [["1 wrap", 62]] },
+    { n: "Basmati rice, cooked", c: "Bread & grains", k: 130, p: 2.7, f: 0.4, cb: 28.0, units: [["Small portion", 120], ["Standard", 180], ["Large", 250]] },
+    { n: "Brown rice, cooked", c: "Bread & grains", k: 132, p: 2.8, f: 1.0, cb: 27.0 },
+    { n: "Pasta, cooked", c: "Bread & grains", k: 158, p: 5.8, f: 0.9, cb: 31.0, units: [["Standard portion", 180]] },
+    { n: "Wholewheat pasta, cooked", c: "Bread & grains", k: 149, p: 6.0, f: 1.3, cb: 30.0 },
+    { n: "Couscous, cooked", c: "Bread & grains", k: 112, p: 3.8, f: 0.2, cb: 23.0 },
+    { n: "Quinoa, cooked", c: "Bread & grains", k: 120, p: 4.4, f: 1.9, cb: 21.3 },
+    { n: "Porridge oats, dry", c: "Bread & grains", k: 379, p: 11.2, f: 8.0, cb: 60.0, units: [["Standard 40g", 40]] },
+    { n: "Egg noodles, cooked", c: "Bread & grains", k: 138, p: 4.5, f: 2.1, cb: 25.0 },
+    { n: "Rice noodles, cooked", c: "Bread & grains", k: 109, p: 1.0, f: 0.2, cb: 25.0 },
+    { n: "Oatcake", c: "Bread & grains", k: 440, p: 10.0, f: 18.0, cb: 58.0, units: [["1 oatcake", 11]] },
+
+    // ---- POTATOES ----
+    { n: "Potato, boiled", c: "Potatoes", k: 87, p: 1.8, f: 0.1, cb: 20.0 },
+    { n: "Mashed potato, butter & milk", c: "Potatoes", k: 113, p: 1.8, f: 4.3, cb: 16.0 },
+    { n: "Roast potatoes", c: "Potatoes", k: 149, p: 2.9, f: 4.5, cb: 26.0 },
+    { n: "Jacket potato", c: "Potatoes", k: 93, p: 2.5, f: 0.2, cb: 20.0, units: [["1 medium", 180]] },
+    { n: "Sweet potato, baked", c: "Potatoes", k: 90, p: 2.0, f: 0.1, cb: 21.0 },
+    { n: "Oven chips", c: "Potatoes", k: 162, p: 2.6, f: 5.0, cb: 26.0 },
+
+    // ---- VEGETABLES ----
+    { n: "Lettuce", c: "Vegetables", k: 15, p: 1.0, f: 0.2, cb: 1.7, units: [["Handful", 30], ["Big bowl", 80]] },
+    { n: "Tomato", c: "Vegetables", k: 18, p: 0.9, f: 0.2, cb: 3.9, units: [["1 medium", 85], ["Cherry tomato", 17]] },
+    { n: "Cucumber", c: "Vegetables", k: 15, p: 0.7, f: 0.1, cb: 3.0, units: [["5cm chunk", 60]] },
+    { n: "Spring onion", c: "Vegetables", k: 32, p: 1.8, f: 0.2, cb: 7.0, units: [["1 spring onion", 15]] },
+    { n: "Celery", c: "Vegetables", k: 14, p: 0.7, f: 0.2, cb: 3.0, units: [["1 stick", 40]] },
+    { n: "Green olives in brine", c: "Vegetables", k: 145, p: 1.0, f: 15.0, cb: 3.8, units: [["1 olive", 4]] },
+    { n: "Black olives in brine", c: "Vegetables", k: 154, p: 1.0, f: 15.3, cb: 6.0, units: [["1 olive", 4]] },
+    { n: "Avocado", c: "Vegetables", k: 160, p: 2.0, f: 14.7, cb: 8.5, units: [["Half", 75], ["Whole", 150]] },
+    { n: "Asparagus", c: "Vegetables", k: 22, p: 2.4, f: 0.2, cb: 2.0, units: [["1 spear", 16]] },
+    { n: "Broccoli", c: "Vegetables", k: 35, p: 2.8, f: 0.4, cb: 4.0, units: [["Portion", 85]] },
+    { n: "Tenderstem broccoli", c: "Vegetables", k: 35, p: 3.2, f: 0.4, cb: 3.0 },
+    { n: "Spinach", c: "Vegetables", k: 23, p: 2.9, f: 0.4, cb: 1.4, units: [["Handful", 30]] },
+    { n: "Pepper", c: "Vegetables", k: 31, p: 1.0, f: 0.3, cb: 6.0, units: [["1 pepper", 150]] },
+    { n: "Courgette", c: "Vegetables", k: 17, p: 1.2, f: 0.3, cb: 2.0, units: [["1 medium", 200]] },
+    { n: "Mushrooms", c: "Vegetables", k: 22, p: 3.1, f: 0.3, cb: 0.3, units: [["Handful", 60]] },
+    { n: "Onion", c: "Vegetables", k: 40, p: 1.1, f: 0.1, cb: 9.0, units: [["1 medium", 110], ["1 large", 150]] },
+    { n: "Carrot", c: "Vegetables", k: 41, p: 0.9, f: 0.2, cb: 9.6, units: [["1 medium", 70]] },
+    { n: "Green beans", c: "Vegetables", k: 31, p: 1.8, f: 0.1, cb: 5.0, units: [["Portion", 80]] },
+    { n: "Cauliflower", c: "Vegetables", k: 25, p: 1.9, f: 0.3, cb: 3.0 },
+    { n: "Cabbage", c: "Vegetables", k: 25, p: 1.3, f: 0.1, cb: 5.0 },
+    { n: "Aubergine", c: "Vegetables", k: 25, p: 1.0, f: 0.2, cb: 3.0 },
+    { n: "Butternut squash", c: "Vegetables", k: 45, p: 1.0, f: 0.1, cb: 10.0 },
+    { n: "Beetroot, cooked", c: "Vegetables", k: 44, p: 1.7, f: 0.2, cb: 8.0 },
+
+    // ---- FRUIT ----
+    { n: "Banana", c: "Fruit", k: 89, p: 1.1, f: 0.3, cb: 23.0, units: [["1 medium", 118], ["1 large", 145]] },
+    { n: "Apple", c: "Fruit", k: 52, p: 0.3, f: 0.2, cb: 14.0, units: [["1 medium", 150]] },
+    { n: "Orange", c: "Fruit", k: 47, p: 0.9, f: 0.1, cb: 12.0, units: [["1 medium", 130]] },
+    { n: "Blueberries", c: "Fruit", k: 57, p: 0.7, f: 0.3, cb: 14.0, units: [["Handful", 40]] },
+    { n: "Strawberries", c: "Fruit", k: 32, p: 0.7, f: 0.3, cb: 7.7, units: [["Handful", 60]] },
+    { n: "Raspberries", c: "Fruit", k: 52, p: 1.2, f: 0.7, cb: 12.0 },
+    { n: "Grapes", c: "Fruit", k: 69, p: 0.7, f: 0.2, cb: 18.0, units: [["Handful", 80]] },
+    { n: "Pear", c: "Fruit", k: 57, p: 0.4, f: 0.1, cb: 15.0, units: [["1 medium", 170]] },
+    { n: "Melon", c: "Fruit", k: 34, p: 0.8, f: 0.2, cb: 8.0 },
+
+    // ---- FATS, NUTS & OILS ----
+    { n: "Olive oil", c: "Fats & nuts", k: 884, p: 0, f: 100, cb: 0, units: [["1 tsp", 4.5], ["1 tbsp", 13.5], ["Drizzle", 8]] },
+    { n: "Rapeseed oil", c: "Fats & nuts", k: 884, p: 0, f: 100, cb: 0, units: [["1 tsp", 4.5], ["1 tbsp", 13.5]] },
+    { n: "Butter", c: "Fats & nuts", k: 744, p: 0.5, f: 82.0, cb: 0.6, units: [["1 tsp", 5], ["Knob", 7], ["1 tbsp", 14], ["Thin spread", 8]] },
+    { n: "Mayonnaise", c: "Fats & nuts", k: 680, p: 1.0, f: 75.0, cb: 1.6, units: [["1 tsp", 5], ["1 tbsp", 14]] },
+    { n: "Light mayonnaise", c: "Fats & nuts", k: 290, p: 1.0, f: 28.0, cb: 8.0, units: [["1 tsp", 5], ["1 tbsp", 14]] },
+    { n: "Almonds", c: "Fats & nuts", k: 579, p: 21.2, f: 49.9, cb: 8.8, units: [["Handful", 25], ["1 almond", 1.2]] },
+    { n: "Walnuts", c: "Fats & nuts", k: 654, p: 15.2, f: 65.2, cb: 7.0, units: [["Handful", 25]] },
+    { n: "Cashews", c: "Fats & nuts", k: 553, p: 18.2, f: 43.9, cb: 30.0, units: [["Handful", 25]] },
+    { n: "Peanut butter", c: "Fats & nuts", k: 588, p: 25.1, f: 50.0, cb: 20.0, units: [["1 tsp", 6], ["1 tbsp", 16]] },
+    { n: "Coconut milk, full fat", c: "Fats & nuts", k: 197, p: 2.0, f: 21.0, cb: 3.0, units: [["Half tin", 200], ["Whole tin", 400]] },
+    { n: "Coconut milk, light", c: "Fats & nuts", k: 73, p: 0.8, f: 7.0, cb: 2.0, units: [["Half tin", 200], ["Whole tin", 400]] },
+    { n: "Double cream", c: "Fats & nuts", k: 449, p: 1.7, f: 47.5, cb: 2.7, units: [["1 tbsp", 15]] },
+    { n: "Single cream", c: "Fats & nuts", k: 193, p: 2.6, f: 19.1, cb: 4.1, units: [["1 tbsp", 15]] },
+    { n: "Chia seeds", c: "Fats & nuts", k: 486, p: 16.5, f: 30.7, cb: 8.0, units: [["1 tbsp", 12]] },
+
+    // ---- SAUCES & EXTRAS ----
+    { n: "Curry sauce, tomato-based", c: "Sauces & extras", k: 90, p: 2.0, f: 5.0, cb: 8.0, units: [["Portion", 150]] },
+    { n: "Curry paste", c: "Sauces & extras", k: 220, p: 3.0, f: 16.0, cb: 14.0, units: [["1 tbsp", 16]] },
+    { n: "Laksa paste", c: "Sauces & extras", k: 250, p: 4.0, f: 18.0, cb: 16.0, units: [["1 tbsp", 16]] },
+    { n: "Passata", c: "Sauces & extras", k: 32, p: 1.4, f: 0.2, cb: 5.5 },
+    { n: "Tomato purée", c: "Sauces & extras", k: 79, p: 4.3, f: 0.5, cb: 13.0, units: [["1 tbsp", 16]] },
+    { n: "Soy sauce", c: "Sauces & extras", k: 53, p: 8.1, f: 0.1, cb: 4.9, units: [["1 tbsp", 16]] },
+    { n: "Ketchup", c: "Sauces & extras", k: 102, p: 1.3, f: 0.1, cb: 24.0, units: [["1 tbsp", 15]] },
+    { n: "Stock cube", c: "Sauces & extras", k: 240, p: 10.0, f: 14.0, cb: 18.0, units: [["1 cube", 10]] },
+    { n: "Dark chocolate 70%", c: "Sauces & extras", k: 598, p: 7.8, f: 42.6, cb: 45.9, units: [["1 square", 10], ["Row", 25]] },
+    { n: "Milk chocolate", c: "Sauces & extras", k: 535, p: 7.7, f: 30.0, cb: 59.0, units: [["1 square", 10]] },
+    { n: "Crisps", c: "Sauces & extras", k: 532, p: 6.6, f: 34.0, cb: 50.0, units: [["1 bag", 25]] },
+    { n: "Digestive biscuit", c: "Sauces & extras", k: 471, p: 6.7, f: 20.9, cb: 62.0, units: [["1 biscuit", 15]] },
+
+    // ---- ALCOHOL (units per 100ml stored in 'un') ----
+    { n: "Red wine (13%)", c: "Alcohol", k: 85, p: 0.1, f: 0, cb: 2.6, un: 1.3,
+      units: [["Small 125ml", 125], ["Medium 175ml", 175], ["Large 250ml", 250], ["Bottle 750ml", 750]] },
+    { n: "White wine, dry (12%)", c: "Alcohol", k: 82, p: 0.1, f: 0, cb: 2.6, un: 1.2,
+      units: [["Small 125ml", 125], ["Medium 175ml", 175], ["Large 250ml", 250], ["Bottle 750ml", 750]] },
+    { n: "Rosé (12%)", c: "Alcohol", k: 83, p: 0.1, f: 0, cb: 2.9, un: 1.2,
+      units: [["Medium 175ml", 175], ["Large 250ml", 250], ["Bottle 750ml", 750]] },
+    { n: "Prosecco (11%)", c: "Alcohol", k: 76, p: 0.1, f: 0, cb: 3.0, un: 1.1,
+      units: [["Flute 125ml", 125], ["Bottle 750ml", 750]] },
+    { n: "Champagne (12%)", c: "Alcohol", k: 80, p: 0.1, f: 0, cb: 2.6, un: 1.2, units: [["Flute 125ml", 125]] },
+    { n: "Lager (4.5%)", c: "Alcohol", k: 43, p: 0.3, f: 0, cb: 3.0, un: 0.45,
+      units: [["Bottle 330ml", 330], ["Pint 568ml", 568]] },
+    { n: "Ale (4.5%)", c: "Alcohol", k: 45, p: 0.4, f: 0, cb: 3.5, un: 0.45, units: [["Pint 568ml", 568], ["Half 284ml", 284]] },
+    { n: "Gin or vodka (40%)", c: "Alcohol", k: 222, p: 0, f: 0, cb: 0, un: 4.0,
+      units: [["Single 25ml", 25], ["Double 50ml", 50]] },
+    { n: "Whisky (40%)", c: "Alcohol", k: 222, p: 0, f: 0, cb: 0, un: 4.0, units: [["Single 25ml", 25], ["Double 50ml", 50]] },
+    { n: "Tonic water", c: "Alcohol", k: 34, p: 0, f: 0, cb: 8.6, un: 0, units: [["200ml", 200]] },
+    { n: "Slimline tonic", c: "Alcohol", k: 3, p: 0, f: 0, cb: 0.4, un: 0, units: [["200ml", 200]] }
+  ];
+
+  var CATS = ["Regulars", "Meat", "Fish", "Eggs & dairy", "Legumes", "Bread & grains",
+              "Potatoes", "Vegetables", "Fruit", "Fats & nuts", "Sauces & extras", "Alcohol"];
+
+  var MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks", "Drinks"];
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  var S = {
+    log: {},          // "2026-08-20": [ {id, meal, name, grams, unitLabel, k, p, f, cb, un} ]
+    saved: [],        // [ {name, items:[...]} ]
+    targets: { k: 1800, p: 140, f: 65, cb: 215, un: 14 },
+    date: iso(new Date()),
+    tab: "today"
+  };
+
+  var ui = { cat: "Regulars", q: "", sheet: null, sel: null, unitIdx: 0, qty: 1, mode: "unit", meal: "Breakfast" };
+  var saveTimer = null;
+
+  /* ============================================================
+     HELPERS
+     ============================================================ */
+  function iso(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function parseISO(s) { var a = s.split("-"); return new Date(+a[0], +a[1] - 1, +a[2]); }
+  function shiftDay(s, n) { var d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); }
+  function weekStart(s) {
+    var d = parseISO(s), day = d.getDay();          // 0=Sun
+    var back = (day === 0) ? 6 : day - 1;           // Monday start
+    d.setDate(d.getDate() - back);
+    return iso(d);
+  }
+  function weekDays(s) {
+    var st = weekStart(s), out = [];
+    for (var i = 0; i < 7; i++) out.push(shiftDay(st, i));
+    return out;
+  }
+  function fmtDate(s) {
+    var d = parseISO(s), t = iso(new Date());
+    if (s === t) return "Today";
+    if (s === shiftDay(t, -1)) return "Yesterday";
+    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  }
+  function r0(n) { return Math.round(n); }
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  function entries(d) { return S.log[d] || []; }
+  function totals(list) {
+    var t = { k: 0, p: 0, f: 0, cb: 0, un: 0 };
+    (list || []).forEach(function (e) {
+      t.k += e.k; t.p += e.p; t.f += e.f; t.cb += e.cb; t.un += (e.un || 0);
+    });
+    return t;
+  }
+  function dayTotals(d) { return totals(entries(d)); }
+
+  function calcMacros(food, grams) {
+    var m = grams / 100;
+    return {
+      k: food.k * m, p: food.p * m, f: food.f * m,
+      cb: food.cb * m, un: (food.un || 0) * m
+    };
+  }
+
+  /* ============================================================
+     STORAGE — tries cloud, then local, then memory. Never nags.
+     ============================================================ */
+  var STORE = { mode: "memory" };
+
+  function payload() {
+    return JSON.stringify({ log: S.log, saved: S.saved, targets: S.targets, v: 2 });
+  }
+
+  function initStore() {
+    if (window.storage && typeof window.storage.set === "function") {
+      try {
+        return window.storage.set(KEY + ":probe", "1")
+          .then(function () { STORE.mode = "cloud"; })
+          .catch(function () { tryLocal(); });
+      } catch (e) { tryLocal(); return Promise.resolve(); }
+    }
+    tryLocal();
+    return Promise.resolve();
+  }
+
+  function tryLocal() {
+    try {
+      window.localStorage.setItem(KEY + ":probe", "1");
+      window.localStorage.removeItem(KEY + ":probe");
+      STORE.mode = "local";
+    } catch (e) { STORE.mode = "memory"; }
+  }
+
+  function writeNow() {
+    var data = payload();
+    if (STORE.mode === "cloud") {
+      return window.storage.set(KEY, data).catch(function () {
+        tryLocal();
+        if (STORE.mode === "local") { try { window.localStorage.setItem(KEY, data); } catch (e) {} }
+      });
+    }
+    if (STORE.mode === "local") {
+      try { window.localStorage.setItem(KEY, data); } catch (e) { STORE.mode = "memory"; }
+    }
+    return Promise.resolve();
+  }
+
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(writeNow, 300);
+  }
+
+  function load() {
+    if (STORE.mode === "cloud") {
+      return window.storage.get(KEY).then(function (res) {
+        if (res && res.value) hydrate(res.value);
+      }).catch(function () { /* no key yet — first run */ });
+    }
+    if (STORE.mode === "local") {
+      try {
+        var v = window.localStorage.getItem(KEY);
+        if (v) hydrate(v);
+      } catch (e) {}
+    }
+    return Promise.resolve();
+  }
+
+  function hydrate(raw) {
+    try {
+      var d = JSON.parse(raw);
+      S.log = d.log || {};
+      S.saved = d.saved || [];
+      if (d.targets) S.targets = d.targets;
+    } catch (e) { /* corrupt — start clean rather than crash */ }
+  }
+
+  function storeLabel() {
+    if (STORE.mode === "cloud") return "Saving automatically. Your log will be here when you come back.";
+    if (STORE.mode === "local") return "Saving to this browser. It survives closing the app, but not clearing browser data or switching device — so copy your backup code every week or so.";
+    return "This window can't save on its own. Copy the backup code below before you close it, or today's log goes with it.";
+  }
+
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    setTimeout(function () { el.classList.remove("show"); }, 1600);
+  }
+
+  /* ============================================================
+     RENDER — shell
+     ============================================================ */
+  function render() {
+    var app = document.getElementById("app");
+    app.innerHTML =
+      '<div class="hdr">' +
+        '<h1>Weekly Ledger</h1>' +
+        '<div class="datenav">' +
+          '<button data-nav="-1">‹</button>' +
+          '<span class="datelabel">' + esc(fmtDate(S.date)) + '</span>' +
+          '<button data-nav="1">›</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tabs">' +
+        MEALS.length && ["today", "week", "saved", "targets"].map(function (t) {
+          var lbl = { today: "Day", week: "Week", saved: "Meals", targets: "Setup" }[t];
+          return '<button data-tab="' + t + '" class="' + (S.tab === t ? "on" : "") + '">' + lbl + '</button>';
+        }).join("") +
+      '</div>' +
+      '<div class="pane ' + (S.tab === "today" ? "on" : "") + '" id="p-today"></div>' +
+      '<div class="pane ' + (S.tab === "week" ? "on" : "") + '" id="p-week"></div>' +
+      '<div class="pane ' + (S.tab === "saved" ? "on" : "") + '" id="p-saved"></div>' +
+      '<div class="pane ' + (S.tab === "targets" ? "on" : "") + '" id="p-targets"></div>' +
+      '<div class="toast" id="toast"></div>' +
+      '<div id="sheet-host"></div>';
+
+    if (S.tab === "today") renderToday();
+    if (S.tab === "week") renderWeek();
+    if (S.tab === "saved") renderSaved();
+    if (S.tab === "targets") renderTargets();
+
+    if (ui.sheet) renderSheet();
+    bindShell();
+  }
+
+  function bindShell() {
+    document.querySelectorAll("[data-tab]").forEach(function (b) {
+      b.onclick = function () { S.tab = b.dataset.tab; render(); };
+    });
+    document.querySelectorAll("[data-nav]").forEach(function (b) {
+      b.onclick = function () { S.date = shiftDay(S.date, +b.dataset.nav); render(); };
+    });
+  }
+
+  /* ============================================================
+     RENDER — day
+     ============================================================ */
+  function macroRow(lbl, val, tgt, unit, cls) {
+    var pct = tgt > 0 ? Math.min(100, (val / tgt) * 100) : 0;
+    var state = "";
+    if (val > tgt * 1.05) state = "over";
+    else if (val >= tgt * 0.85) state = "ok";
+    if (cls) state = cls;
+    return '<div class="mrow">' +
+      '<div class="mrow-top"><span class="lbl">' + lbl + '</span>' +
+      '<span class="val">' + r0(val) + '<span class="dim"> / ' + r0(tgt) + unit + '</span></span></div>' +
+      '<div class="track"><i class="' + state + '" style="width:' + pct + '%"></i></div></div>';
+  }
+
+  function renderToday() {
+    var t = dayTotals(S.date), T = S.targets;
+    var html = '<div class="macros">' +
+      macroRow("Calories", t.k, T.k, " kcal") +
+      macroRow("Protein", t.p, T.p, "g") +
+      macroRow("Fat", t.f, T.f, "g") +
+      macroRow("Carbs", t.cb, T.cb, "g") +
+      '</div>';
+
+    MEALS.forEach(function (m) {
+      var items = entries(S.date).filter(function (e) { return e.meal === m; });
+      var mt = totals(items);
+      html += '<div class="meal">' +
+        '<div class="meal-hd"><span class="nm">' + m + '</span>' +
+        '<span class="kc">' + r0(mt.k) + ' kcal · ' + r0(mt.p) + 'g P</span></div>' +
+        '<div class="meal-body">';
+      if (!items.length) {
+        html += '<div class="meal-empty">Nothing logged.</div>';
+      } else {
+        items.forEach(function (e) {
+          html += '<div class="item">' +
+            '<span class="inm">' + esc(e.name) +
+            '<span class="iqt">' + esc(e.portion) + ' · ' + r0(e.p) + 'g P · ' + r0(e.f) + 'g F · ' + r0(e.cb) + 'g C' +
+            ((e.un || 0) > 0 ? ' · ' + r1(e.un) + ' units' : '') + '</span></span>' +
+            '<span class="ikc">' + r0(e.k) + '</span>' +
+            '<button class="del" data-del="' + e.id + '">×</button></div>';
+        });
+      }
+      html += '</div><button class="addbtn" data-add="' + m + '">+ Add to ' + m.toLowerCase() + '</button></div>';
+    });
+
+    if (S.saved.length) {
+      html += '<div style="margin-top:16px"><div class="pp-lbl">Saved meals</div>';
+      S.saved.slice(0, 4).forEach(function (sm, i) {
+        var st = totals(sm.items);
+        html += '<div class="saved-row"><div><div class="sn">' + esc(sm.name) + '</div>' +
+          '<div class="ss">' + r0(st.k) + ' kcal · ' + r0(st.p) + 'g P</div></div>' +
+          '<button class="sb" data-use="' + i + '">Add</button></div>';
+      });
+      html += '</div>';
+    }
+
+    document.getElementById("p-today").innerHTML = html;
+
+    document.querySelectorAll("[data-add]").forEach(function (b) {
+      b.onclick = function () { openPicker(b.dataset.add); };
+    });
+    document.querySelectorAll("[data-del]").forEach(function (b) {
+      b.onclick = function () {
+        S.log[S.date] = entries(S.date).filter(function (e) { return e.id !== b.dataset.del; });
+        save(); render();
+      };
+    });
+    document.querySelectorAll("[data-use]").forEach(function (b) {
+      b.onclick = function () { useSaved(+b.dataset.use); };
+    });
+  }
+
+  /* ============================================================
+     RENDER — week (the beam)
+     ============================================================ */
+  function renderWeek() {
+    var days = weekDays(S.date), T = S.targets;
+    var logged = days.filter(function (d) { return entries(d).length > 0; });
+    var sum = { k: 0, p: 0, f: 0, cb: 0, un: 0 };
+    days.forEach(function (d) {
+      var t = dayTotals(d);
+      sum.k += t.k; sum.p += t.p; sum.f += t.f; sum.cb += t.cb; sum.un += t.un;
+    });
+    var n = logged.length || 1;
+    var avg = { k: sum.k / n, p: sum.p / n, f: sum.f / n, cb: sum.cb / n };
+
+    // beam: scale spans target ±50%
+    var lo = T.k * 0.5, hi = T.k * 1.5;
+    var pos = Math.max(0, Math.min(100, ((avg.k - lo) / (hi - lo)) * 100));
+    var col = "var(--good)";
+    if (avg.k < T.k * 0.88) col = "var(--under)";
+    else if (avg.k > T.k * 1.12) col = "var(--over)";
+
+    var maxK = Math.max(T.k * 1.3, 100);
+    var strip = days.map(function (d) {
+      var t = dayTotals(d);
+      var h = Math.min(100, (t.k / maxK) * 100);
+      var cls = t.k === 0 ? "" : (t.k > T.k * 1.12 ? "over" : (t.k >= T.k * 0.88 ? "ok" : ""));
+      var tickPos = 100 - (T.k / maxK) * 100;
+      return '<div class="strip-day ' + (d === S.date ? "sel " : "") + (d === iso(new Date()) ? "today" : "") + '" data-day="' + d + '">' +
+        '<div class="strip-bar"><div class="strip-tick" style="top:' + tickPos + '%"></div>' +
+        '<div class="strip-fill ' + cls + '" style="height:' + h + '%"></div></div>' +
+        '<div class="d">' + parseISO(d).toLocaleDateString("en-GB", { weekday: "narrow" }) + '</div>' +
+        '<div class="k">' + (t.k ? r0(t.k) : "–") + '</div></div>';
+    }).join("");
+
+    var deficitNote;
+    var weekTotal = sum.k, weekTarget = T.k * 7, remaining = weekTarget - weekTotal;
+    var daysLeft = 7 - logged.length;
+    if (daysLeft > 0 && logged.length > 0) {
+      deficitNote = "You have " + r0(remaining) + " kcal left across " + daysLeft +
+        " unlogged day" + (daysLeft === 1 ? "" : "s") + " — about " + r0(remaining / daysLeft) + " a day.";
+    } else if (logged.length === 0) {
+      deficitNote = "Nothing logged this week yet.";
+    } else {
+      deficitNote = "Full week logged. " + (remaining >= 0
+        ? r0(remaining) + " kcal under the weekly target."
+        : r0(-remaining) + " kcal over the weekly target.");
+    }
+
+    var unitPct = Math.min(100, (sum.un / T.un) * 100);
+    var unitCls = sum.un > T.un ? "over" : "brass";
+
+    var html =
+      '<div class="beam-wrap" style="margin:-16px -16px 16px">' +
+        '<div class="beam-top">' +
+          '<div class="beam-avg"><span class="v num">' + r0(avg.k) + '</span><span class="u">kcal<br>daily average</span></div>' +
+          '<div class="beam-caption">' + logged.length + ' of 7 days logged<br>target ' + T.k + '</div>' +
+        '</div>' +
+        '<div class="beam">' +
+          '<div class="beam-target" data-label="TARGET"></div>' +
+          '<div class="beam-marker" style="left:' + pos + '%;border-color:' + col + '"></div>' +
+        '</div>' +
+        '<div class="beam-scale"><span>' + r0(lo) + '</span><span>' + r0(hi) + '</span></div>' +
+        '<div class="strip">' + strip + '</div>' +
+      '</div>' +
+
+      '<div class="wk-card"><h4>Weekly averages</h4>' +
+        '<div class="wk-line"><span>Protein</span><span class="n">' + r0(avg.p) + ' / ' + T.p + 'g</span></div>' +
+        '<div class="wk-line"><span>Fat</span><span class="n">' + r0(avg.f) + ' / ' + T.f + 'g</span></div>' +
+        '<div class="wk-line"><span>Carbs</span><span class="n">' + r0(avg.cb) + ' / ' + T.cb + 'g</span></div>' +
+        '<div class="note">' + deficitNote + '</div>' +
+      '</div>' +
+
+      '<div class="wk-card"><h4>Alcohol this week</h4>' +
+        '<div class="booze-big"><span class="v">' + r1(sum.un) + '</span><span class="u">units of ' + T.un + '</span></div>' +
+        '<div class="track"><i class="' + unitCls + '" style="width:' + unitPct + '%"></i></div>' +
+        '<div class="note">UK guidance is 14 units a week, spread over three or more days. ' +
+        'A 750ml bottle of red is about 9.8 units and 640 kcal.</div>' +
+      '</div>';
+
+    document.getElementById("p-week").innerHTML = html;
+
+    document.querySelectorAll("[data-day]").forEach(function (b) {
+      b.onclick = function () { S.date = b.dataset.day; S.tab = "today"; render(); };
+    });
+  }
+
+  /* ============================================================
+     RENDER — saved meals
+     ============================================================ */
+  function renderSaved() {
+    var html = '';
+    var todayItems = entries(S.date);
+    if (todayItems.length) {
+      html += '<div class="pp-lbl">Save from ' + esc(fmtDate(S.date)) + '</div>';
+      MEALS.forEach(function (m) {
+        var items = todayItems.filter(function (e) { return e.meal === m; });
+        if (!items.length) return;
+        var t = totals(items);
+        html += '<div class="saved-row"><div><div class="sn">' + m + '</div>' +
+          '<div class="ss">' + r0(t.k) + ' kcal · ' + r0(t.p) + 'g P · ' + items.length + ' items</div></div>' +
+          '<button class="sb" data-savemeal="' + m + '">Save</button></div>';
+      });
+      html += '<div style="height:22px"></div>';
+    }
+
+    html += '<div class="pp-lbl">Your saved meals</div>';
+    if (!S.saved.length) {
+      html += '<div class="note">Nothing saved yet. Log a meal you eat often — your breakfast, say — then save it here and it becomes one tap.</div>';
+    } else {
+      S.saved.forEach(function (sm, i) {
+        var t = totals(sm.items);
+        html += '<div class="saved-row"><div style="flex:1"><div class="sn">' + esc(sm.name) + '</div>' +
+          '<div class="ss">' + r0(t.k) + ' kcal · ' + r0(t.p) + 'P · ' + r0(t.f) + 'F · ' + r0(t.cb) + 'C</div></div>' +
+          '<button class="sb" data-use="' + i + '">Add</button>' +
+          '<button class="sx" data-rm="' + i + '">×</button></div>';
+      });
+    }
+    document.getElementById("p-saved").innerHTML = html;
+
+    document.querySelectorAll("[data-savemeal]").forEach(function (b) {
+      b.onclick = function () {
+        var m = b.dataset.savemeal;
+        var items = entries(S.date).filter(function (e) { return e.meal === m; });
+        var nm = prompt("Name this meal", m === "Breakfast" ? "Standard breakfast" : m);
+        if (!nm) return;
+        S.saved.push({ name: nm, meal: m, items: items.map(function (e) {
+          return { name: e.name, portion: e.portion, k: e.k, p: e.p, f: e.f, cb: e.cb, un: e.un };
+        }) });
+        save(); render(); toast("Saved");
+      };
+    });
+    document.querySelectorAll("[data-use]").forEach(function (b) {
+      b.onclick = function () { useSaved(+b.dataset.use); };
+    });
+    document.querySelectorAll("[data-rm]").forEach(function (b) {
+      b.onclick = function () { S.saved.splice(+b.dataset.rm, 1); save(); render(); };
+    });
+  }
+
+  function useSaved(i) {
+    var sm = S.saved[i];
+    if (!sm) return;
+    if (!S.log[S.date]) S.log[S.date] = [];
+    sm.items.forEach(function (it) {
+      S.log[S.date].push({
+        id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+        meal: sm.meal || "Breakfast", name: it.name, portion: it.portion,
+        k: it.k, p: it.p, f: it.f, cb: it.cb, un: it.un || 0
+      });
+    });
+    save();
+    S.tab = "today";
+    render();
+    toast(sm.name + " added");
+  }
+
+  /* ============================================================
+     RENDER — targets
+     ============================================================ */
+  function renderTargets() {
+    var T = S.targets;
+    var dayCount = Object.keys(S.log).filter(function (d) { return S.log[d].length; }).length;
+    var badge = STORE.mode === "cloud" ? "var(--good)" : (STORE.mode === "local" ? "var(--brass)" : "var(--over)");
+
+    document.getElementById("p-targets").innerHTML =
+      '<div class="wk-card"><h4>Daily targets</h4>' +
+        '<div class="tgt-row"><label>Calories</label><input type="number" id="t-k" value="' + T.k + '"></div>' +
+        '<div class="tgt-row"><label>Protein (g)</label><input type="number" id="t-p" value="' + T.p + '"></div>' +
+        '<div class="tgt-row"><label>Fat (g)</label><input type="number" id="t-f" value="' + T.f + '"></div>' +
+        '<div class="tgt-row"><label>Carbs (g)</label><input type="number" id="t-cb" value="' + T.cb + '"></div>' +
+        '<div class="tgt-row"><label>Alcohol units per week</label><input type="number" id="t-un" value="' + T.un + '"></div>' +
+        '<button class="cta" id="t-save" style="margin-top:8px">Save targets</button>' +
+      '</div>' +
+
+      '<div class="wk-card"><h4><span style="color:' + badge + '">●</span> Where your data lives</h4>' +
+        '<div class="note" style="margin-top:0">' + storeLabel() + '</div>' +
+        '<div class="note">' + dayCount + ' day' + (dayCount === 1 ? "" : "s") + ' logged.</div>' +
+        '<button class="cta ghost" id="b-copy" style="margin-top:12px">Copy backup code</button>' +
+        '<textarea id="b-out" readonly style="width:100%;height:70px;margin-top:9px;background:var(--panel);' +
+          'border:1px solid var(--rule);color:var(--muted);border-radius:7px;padding:9px;font-size:11px;' +
+          'font-family:ui-monospace,monospace;resize:none">' + esc(payload()) + '</textarea>' +
+        '<div class="note">Paste a backup code below to restore it. This replaces everything currently logged.</div>' +
+        '<textarea id="b-in" placeholder="Paste backup code here…" style="width:100%;height:60px;margin-top:8px;' +
+          'background:var(--panel);border:1px solid var(--rule);color:var(--text);border-radius:7px;padding:9px;' +
+          'font-size:12px;font-family:ui-monospace,monospace;resize:none"></textarea>' +
+        '<button class="cta ghost" id="b-restore">Restore from code</button>' +
+      '</div>' +
+
+      '<div class="wk-card"><h4>How the numbers were set</h4>' +
+        '<div class="note">1,800 kcal is a 500 kcal deficit against an estimated maintenance of about 2,300, ' +
+        'which works out at roughly 0.5 kg of fat a week.<br><br>' +
+        'Protein at 140g is 1.8g per kg of bodyweight — enough to hold onto muscle in a deficit. ' +
+        'Fat at 65g is the floor for hormone function. Carbs take whatever is left, and they are what fuel Pilates and lifting.<br><br>' +
+        'The week is what counts, not the day. A heavy Saturday is fine if the average holds.</div>' +
+      '</div>';
+
+    document.getElementById("t-save").onclick = function () {
+      S.targets = {
+        k: +document.getElementById("t-k").value || 1800,
+        p: +document.getElementById("t-p").value || 140,
+        f: +document.getElementById("t-f").value || 65,
+        cb: +document.getElementById("t-cb").value || 215,
+        un: +document.getElementById("t-un").value || 14
+      };
+      save(); render(); toast("Targets saved");
+    };
+
+    document.getElementById("b-copy").onclick = function () {
+      var ta = document.getElementById("b-out");
+      ta.select(); ta.setSelectionRange(0, 999999);
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) {}
+      if (!done && navigator.clipboard) {
+        navigator.clipboard.writeText(ta.value).then(function () { toast("Backup copied"); });
+        return;
+      }
+      toast(done ? "Backup copied" : "Select the text and copy it");
+    };
+
+    document.getElementById("b-restore").onclick = function () {
+      var v = document.getElementById("b-in").value.trim();
+      if (!v) { toast("Paste a code first"); return; }
+      var before = JSON.stringify(S.log);
+      hydrate(v);
+      if (JSON.stringify(S.log) === before && v.indexOf('"log"') === -1) {
+        toast("That code didn't read properly");
+        return;
+      }
+      writeNow(); render(); toast("Restored");
+    };
+  }
+
+  /* ============================================================
+     PICKER SHEET
+     ============================================================ */
+  function openPicker(meal) {
+    ui.meal = meal; ui.sheet = "list"; ui.q = ""; ui.sel = null;
+    ui.cat = meal === "Drinks" ? "Alcohol" : "Regulars";
+    render();
+  }
+
+  function renderSheet() {
+    var host = document.getElementById("sheet-host");
+    if (ui.sheet === "list") host.innerHTML = sheetList();
+    else if (ui.sheet === "portion") host.innerHTML = sheetPortion();
+    bindSheet();
+  }
+
+  function sheetList() {
+    var q = ui.q.trim().toLowerCase();
+    var list;
+    if (q) {
+      list = DB.filter(function (f) { return f.n.toLowerCase().indexOf(q) > -1; });
+    } else {
+      list = DB.filter(function (f) { return f.c === ui.cat; });
+    }
+
+    var rows = list.map(function (f) {
+      var i = DB.indexOf(f);
+      var por = f.units ? f.units[0][0] : "100g";
+      var g = f.units ? f.units[0][1] : 100;
+      var m = calcMacros(f, g);
+      return '<div class="fitem" data-food="' + i + '"><div>' +
+        '<div class="fn">' + esc(f.n) + '</div>' +
+        '<div class="fm">' + por + ' · ' + r0(m.k) + ' kcal · ' + r1(m.p) + 'g P</div>' +
+        '</div></div>';
+    }).join("");
+
+    if (!rows) rows = '<div class="note" style="padding:24px 14px">No match. Try a shorter word — "chick" finds chicken and chickpeas.</div>';
+
+    return '<div class="sheet"><div class="sheet-hd">' +
+        '<button id="sh-close">Cancel</button>' +
+        '<span class="t">Add to ' + ui.meal.toLowerCase() + '</span>' +
+      '</div>' +
+      '<div style="padding:12px 14px 0;flex-shrink:0">' +
+        '<input class="search" id="sh-q" placeholder="Search foods…" value="' + esc(ui.q) + '" autocomplete="off">' +
+      '</div>' +
+      (q ? '' : '<div class="catbar">' + CATS.map(function (c) {
+        return '<button data-cat="' + esc(c) + '" class="' + (ui.cat === c ? "on" : "") + '">' + esc(c) + '</button>';
+      }).join("") + '</div>') +
+      '<div class="sheet-body">' + (q ? '<div class="grp">' + list.length + ' results</div>' : '') + rows + '</div></div>';
+  }
+
+  function sheetPortion() {
+    var f = DB[ui.sel];
+    var hasUnits = !!f.units;
+    var grams, portionLabel;
+
+    if (ui.mode === "unit" && hasUnits) {
+      var u = f.units[ui.unitIdx];
+      grams = u[1] * ui.qty;
+      portionLabel = (ui.qty === 1 ? "" : ui.qty + " × ") + u[0];
+    } else {
+      grams = ui.qty;
+      portionLabel = ui.qty + "g";
+    }
+    var m = calcMacros(f, grams);
+
+    var unitBtns = hasUnits ? f.units.map(function (u, i) {
+      return '<button data-unit="' + i + '" class="' + (ui.mode === "unit" && ui.unitIdx === i ? "on" : "") + '">' + esc(u[0]) + '</button>';
+    }).join("") : "";
+    unitBtns += '<button data-unit="g" class="' + (ui.mode === "g" ? "on" : "") + '">Weigh in grams</button>';
+
+    var step = ui.mode === "g" ? 10 : 1;
+
+    return '<div class="sheet"><div class="sheet-hd">' +
+        '<button id="sh-back">‹ Back</button><span class="t"></span>' +
+      '</div>' +
+      '<div class="sheet-body"><div class="pp">' +
+        '<h3>' + esc(f.n) + '</h3>' +
+        '<div class="sub">' + f.k + ' kcal · ' + f.p + 'P · ' + f.f + 'F · ' + f.cb + 'C per 100g' +
+          (f.un ? ' · ' + f.un + ' units/100ml' : '') + '</div>' +
+
+        '<div class="pp-lbl">Portion</div>' +
+        '<div class="units">' + unitBtns + '</div>' +
+
+        '<div class="pp-lbl">' + (ui.mode === "g" ? "Grams" : "How many") + '</div>' +
+        '<div class="qty">' +
+          '<button data-q="-">−</button>' +
+          '<input type="number" id="q-in" value="' + ui.qty + '" step="' + step + '" min="0">' +
+          '<span class="suf">' + (ui.mode === "g" ? "g" : "×") + '</span>' +
+          '<button data-q="+">+</button>' +
+        '</div>' +
+
+        '<div class="preview">' +
+          '<div><div class="pv">' + r0(m.k) + '</div><div class="pl">kcal</div></div>' +
+          '<div><div class="pv">' + r1(m.p) + '</div><div class="pl">protein</div></div>' +
+          '<div><div class="pv">' + r1(m.f) + '</div><div class="pl">fat</div></div>' +
+          '<div><div class="pv">' + r1(m.cb) + '</div><div class="pl">carbs</div></div>' +
+        '</div>' +
+        (f.un ? '<div class="note" style="margin:-12px 0 18px">' + r1(m.un) + ' alcohol units</div>' : '') +
+
+        '<div class="pp-lbl">Meal</div>' +
+        '<div class="mealpick">' + MEALS.map(function (mm) {
+          return '<button data-meal="' + mm + '" class="' + (ui.meal === mm ? "on" : "") + '">' + mm + '</button>';
+        }).join("") + '</div>' +
+
+        '<button class="cta" id="sh-add">Add ' + esc(portionLabel) + '</button>' +
+      '</div></div></div>';
+  }
+
+  function bindSheet() {
+    var el;
+
+    el = document.getElementById("sh-close");
+    if (el) el.onclick = function () { ui.sheet = null; render(); };
+
+    el = document.getElementById("sh-back");
+    if (el) el.onclick = function () { ui.sheet = "list"; render(); };
+
+    el = document.getElementById("sh-q");
+    if (el) {
+      el.oninput = function () {
+        ui.q = el.value;
+        var host = document.getElementById("sheet-host");
+        host.innerHTML = sheetList();
+        bindSheet();
+        var box = document.getElementById("sh-q");
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      };
+    }
+
+    document.querySelectorAll("[data-cat]").forEach(function (b) {
+      b.onclick = function () { ui.cat = b.dataset.cat; renderSheet(); };
+    });
+
+    document.querySelectorAll("[data-food]").forEach(function (b) {
+      b.onclick = function () {
+        ui.sel = +b.dataset.food;
+        var f = DB[ui.sel];
+        ui.mode = f.units ? "unit" : "g";
+        ui.unitIdx = 0;
+        ui.qty = f.units ? 1 : 100;
+        ui.sheet = "portion";
+        render();
+      };
+    });
+
+    document.querySelectorAll("[data-unit]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.unit === "g") { ui.mode = "g"; ui.qty = 100; }
+        else { ui.mode = "unit"; ui.unitIdx = +b.dataset.unit; ui.qty = 1; }
+        renderSheet();
+      };
+    });
+
+    document.querySelectorAll("[data-q]").forEach(function (b) {
+      b.onclick = function () {
+        var st = ui.mode === "g" ? 10 : 1;
+        ui.qty = Math.max(st === 10 ? 10 : 0.5, ui.qty + (b.dataset.q === "+" ? st : -st));
+        ui.qty = Math.round(ui.qty * 2) / 2;
+        renderSheet();
+      };
+    });
+
+    el = document.getElementById("q-in");
+    if (el) el.oninput = function () {
+      var v = parseFloat(el.value);
+      if (!isNaN(v) && v > 0) {
+        ui.qty = v;
+        var f = DB[ui.sel];
+        var grams = (ui.mode === "unit" && f.units) ? f.units[ui.unitIdx][1] * v : v;
+        var m = calcMacros(f, grams);
+        var pv = document.querySelectorAll(".preview .pv");
+        if (pv.length === 4) {
+          pv[0].textContent = r0(m.k); pv[1].textContent = r1(m.p);
+          pv[2].textContent = r1(m.f); pv[3].textContent = r1(m.cb);
+        }
+      }
+    };
+
+    document.querySelectorAll("[data-meal]").forEach(function (b) {
+      b.onclick = function () { ui.meal = b.dataset.meal; renderSheet(); };
+    });
+
+    el = document.getElementById("sh-add");
+    if (el) el.onclick = function () {
+      var f = DB[ui.sel], grams, portion;
+      if (ui.mode === "unit" && f.units) {
+        var u = f.units[ui.unitIdx];
+        grams = u[1] * ui.qty;
+        portion = (ui.qty === 1 ? "" : ui.qty + " × ") + u[0];
+      } else {
+        grams = ui.qty; portion = ui.qty + "g";
+      }
+      var m = calcMacros(f, grams);
+      if (!S.log[S.date]) S.log[S.date] = [];
+      S.log[S.date].push({
+        id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+        meal: ui.meal, name: f.n, portion: portion,
+        k: m.k, p: m.p, f: m.f, cb: m.cb, un: m.un
+      });
+      save();
+      ui.sheet = null;
+      render();
+      toast(f.n + " added");
+    };
+  }
+
+  /* ============================================================
+     BOOT
+     ============================================================ */
+  initStore()
+    .then(load)
+    .then(function () { render(); })
+    .catch(function () { render(); });
+})();
+</script>
